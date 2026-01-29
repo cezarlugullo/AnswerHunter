@@ -12,7 +12,7 @@ export const SettingsModel = {
         groqModelFallback: 'llama-3.3-70b-versatile',
         serperApiKey: 'REVOKED_KEY_REMOVED',
         serperApiUrl: 'https://google.serper.dev/search',
-        minGroqIntervalMs: 900 // Cooldown ajustado
+        minGroqIntervalMs: 2500 // Cooldown alto para evitar 429
     },
 
     /**
