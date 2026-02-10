@@ -5,12 +5,12 @@
 export const SettingsModel = {
     // Configurações Padrão
     defaults: {
-        groqApiKey: 'gsk_REVOKED_KEY_REMOVED',
+        groqApiKey: '',
         groqApiUrl: 'https://api.groq.com/openai/v1/chat/completions',
         groqModelFast: 'llama-3.1-8b-instant',
         groqModelAnswer: 'llama-3.3-70b-versatile',
         groqModelFallback: 'llama-3.3-70b-versatile',
-        serperApiKey: 'REVOKED_KEY_REMOVED',
+        serperApiKey: '',
         serperApiUrl: 'https://google.serper.dev/search',
         minGroqIntervalMs: 2500 // Cooldown alto para evitar 429
     },
