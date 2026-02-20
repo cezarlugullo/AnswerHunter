@@ -118,7 +118,7 @@ export const ApiService = {
     async _geminiConsensus(systemMsg, userPrompt, letterPattern, opts = {}) {
         const settings = await this._getSettings();
         const smartModel = opts.smart !== false
-            ? (settings.geminiModelSmart || 'gemini-2.5-pro')
+            ? (settings.geminiModelSmart || 'gemini-2.5-flash')
             : (settings.geminiModel || 'gemini-2.5-flash');
         const flashModel = settings.geminiModel || 'gemini-2.5-flash';
         const temps = [0.1, 0.4, 0.7];
@@ -553,14 +553,14 @@ Analise o texto passo a passo e responda no formato acima:`;
                 return null;
             }
             try {
-                console.log(`  🔬 [aiExtract] Trying Gemini (${settings.geminiModelSmart || 'gemini-2.5-pro'})...`);
+                console.log(`  🔬 [aiExtract] Trying Gemini (${settings.geminiModelSmart || 'gemini-2.5-flash'})...`);
                 const result = await this._callGemini([
                     { role: 'system', content: systemMsg },
                     { role: 'user', content: prompt }
                 ], {
                     temperature: 0.05,
-                    max_tokens: 600,
-                    model: settings.geminiModelSmart || 'gemini-2.5-pro'
+                    max_tokens: 300,
+                    model: 'gemini-2.5-flash' // Force fast model for heavy extraction loop
                 });
                 console.log(`  🔬 [aiExtract] Gemini response: ${result ? result.length + ' chars' : 'null'}`);
                 if (result) console.log(`  🔬 [aiExtract] Gemini preview: "${result.substring(0, 200)}"`);
@@ -591,7 +591,7 @@ Analise o texto passo a passo e responda no formato acima:`;
                         model: groqModelSmart,
                         messages: [{ role: 'system', content: systemMsg }, { role: 'user', content: prompt }],
                         temperature: 0.05,
-                        max_tokens: 600
+                        max_tokens: 300
                     })
                 }));
                 const result = data?.choices?.[0]?.message?.content?.trim() || null;
@@ -604,21 +604,35 @@ Analise o texto passo a passo e responda no formato acima:`;
             }
         };
 
-        /* ---------- Execute with provider routing ---------- */
-        const geminiPrimary = await this._isGeminiPrimary();
+        /* ---------- Rotate Execution with Rate Limit Awareness ---------- */
         let content = null;
-        if (geminiPrimary) {
-            content = await tryGemini();
-            if (!content || /^RESULTADO:\s*NAO_ENCONTRADO/im.test(content)) {
-                const groqContent = await tryGroq();
-                if (groqContent && !/^RESULTADO:\s*NAO_ENCONTRADO/im.test(groqContent)) content = groqContent;
+        const fallbackChain = [];
+
+        if (settings.geminiApiKey) fallbackChain.push({ name: 'gemini', fn: tryGemini });
+
+        // Only append Groq if it has an API key AND isn't completely exhausted
+        if (settings.groqApiKey && this._groqQuotaExhaustedUntil <= Date.now()) {
+            fallbackChain.push({ name: 'groq', fn: tryGroq });
+        }
+
+        // We will randomly shuffle the chain if we have more than 1 available provider
+        // but heavily weight Gemini to be primary due to the 15 RPM / 1M TPM free limits.
+        const geminiPrimary = await this._isGeminiPrimary();
+        if (!geminiPrimary && fallbackChain.length > 1) {
+            // Groq primary => reverse order
+            fallbackChain.reverse();
+        }
+
+        for (const provider of fallbackChain) {
+            content = await provider.fn();
+
+            // If the provider returned a valid text and it wasn't a hard NAO_ENCONTRADO, keep it.
+            if (content && content.length >= 10 && !/^RESULTADO:\s*NAO_ENCONTRADO/im.test(content)) {
+                break;
             }
-        } else {
-            content = await tryGroq();
-            if (!content || /^RESULTADO:\s*NAO_ENCONTRADO/im.test(content)) {
-                const geminiContent = await tryGemini();
-                if (geminiContent && !/^RESULTADO:\s*NAO_ENCONTRADO/im.test(geminiContent)) content = geminiContent;
-            }
+            // If provider returned null (likely quota error or crash) or explicitly NAO_ENCONTRADO,
+            // we loop to the next provider in the chain.
+            console.log(`  🔬 [aiExtract] ${provider.name} failed or NAO_ENCONTRADO, trying next fallback...`);
         }
 
         if (!content || content.length < 10) {
@@ -740,11 +754,11 @@ Letra B: TCP
         const tryGemini = async () => {
             if (!settings.geminiApiKey) return null;
             try {
-                console.log(`  🧠 [aiReflect] Trying Gemini (${settings.geminiModelSmart || 'gemini-2.5-pro'})...`);
+                console.log(`  🧠 [aiReflect] Trying Gemini (${settings.geminiModelSmart || 'gemini-2.5-flash'})...`);
                 return await this._callGemini([
                     { role: 'system', content: systemMsg },
                     { role: 'user', content: prompt }
-                ], { temperature: 0.1, max_tokens: 800, model: settings.geminiModelSmart || 'gemini-2.5-pro' });
+                ], { temperature: 0.1, max_tokens: 800, model: settings.geminiModelSmart || 'gemini-2.5-flash' });
             } catch (e) {
                 console.warn(`  🧠 [aiReflect] Gemini error:`, e?.message || e);
                 return null;
@@ -2067,7 +2081,7 @@ Se incerto: NAO_ENCONTRADO`
 
         const runGeminiConsensus = async () => {
             if (!settings.geminiApiKey) return [];
-            const geminiModel = settings.geminiModelSmart || 'gemini-2.5-pro';
+            const geminiModel = settings.geminiModelSmart || 'gemini-2.5-flash';
             const responses = [];
             for (let i = 0; i < Math.min(maxAttempts, prompts.length); i++) {
                 try {
@@ -2173,7 +2187,7 @@ INSTRUÇÕES:
                 const content = await this._callGemini([
                     { role: 'system', content: systemMsg },
                     { role: 'user', content: prompt }
-                ], { temperature: 0.1, max_tokens: 200, model: settings.geminiModelSmart || 'gemini-2.5-pro' });
+                ], { temperature: 0.1, max_tokens: 200, model: settings.geminiModelSmart || 'gemini-2.5-flash' });
                 console.log('AnswerHunter: Resposta Gemini bruta:', content);
                 return parseResponse((content || '').trim());
             } catch (e) {
@@ -2333,7 +2347,7 @@ Nesse caso, use seu CONHECIMENTO ACADÊMICO para avaliar cada alternativa:
         // ── Groq PRIMARY → Gemini fallback ──
         console.log('AnswerHunter: Inference via Groq (primary)...');
         const groqResult = await this._groqConsensus(systemMsg, basePrompt, letterPattern, { model: groqModelSmart });
-        if (groqResult.response) {
+        if (groqResult.response && groqResult.attempts.length > 0) {
             console.log('AnswerHunter: Groq primary inference votes:', groqResult.votes);
             return groqResult.response;
         }
@@ -2560,7 +2574,7 @@ Ou: NAO_ENCONTRADO`;
                 ], {
                     temperature: 0.10,
                     max_tokens: 600,
-                    model: settings.geminiModelSmart || 'gemini-2.5-pro'
+                    model: settings.geminiModelSmart || 'gemini-2.5-flash'
                 });
                 const c = r?.trim() || '';
                 if (isValid(c)) { console.log('AnswerHunter: Knowledge answer (Gemini):', c.substring(0, 120)); return c; }
@@ -2768,37 +2782,39 @@ REGRAS:
         }
 
         // Groq for open-ended (primary or fallback)
-        try {
-            const data = await this._withGroqRateLimit(() => this._fetch(groqApiUrl, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${groqApiKey}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: groqModelSmart,
-                    messages: [
-                        { role: 'system', content: openSysMsg },
-                        { role: 'user', content: prompt }
-                    ],
-                    temperature: 0.15,
-                    max_tokens: 300
-                })
-            }));
-            const content = data.choices?.[0]?.message?.content?.trim() || '';
-            if (content) return content;
-        } catch (error) {
-            console.warn('AnswerHunter: Groq open-ended failed:', error?.message || String(error));
+        if (settings.groqApiKey && this._groqQuotaExhaustedUntil <= Date.now()) {
+            try {
+                const data = await this._withGroqRateLimit(() => this._fetch(groqApiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${groqApiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: groqModelSmart,
+                        messages: [
+                            { role: 'system', content: openSysMsg },
+                            { role: 'user', content: prompt }
+                        ],
+                        temperature: 0.15,
+                        max_tokens: 300
+                    })
+                }));
+                const content = data.choices?.[0]?.message?.content?.trim() || '';
+                if (content && content.length > 5 && !/^(NAO_ENCONTRADO|INCONCLUSIVO)/i.test(content)) return content;
+            } catch (error) {
+                console.warn('AnswerHunter: Groq open-ended failed:', error?.message || String(error));
+            }
         }
 
         // Final fallback for open-ended
-        if (!geminiPrimaryOpen) {
-            const geminiOpen = await this._callGemini([
-                { role: 'system', content: openSysMsg },
-                { role: 'user', content: prompt }
-            ], { temperature: 0.15, max_tokens: 300 });
-            if (geminiOpen) return geminiOpen;
-        }
+        console.log('AnswerHunter: Trying Gemini fallback for open-ended...');
+        const geminiOpenFallback = await this._callGemini([
+            { role: 'system', content: openSysMsg },
+            { role: 'user', content: prompt }
+        ], { temperature: 0.15, max_tokens: 300 });
+        if (geminiOpenFallback) return geminiOpenFallback;
+
         return null;
     },
 
@@ -2883,7 +2899,7 @@ INSTRUÇÕES:
                 return await this._callGemini([
                     { role: 'system', content: systemMsg },
                     { role: 'user', content: prompt }
-                ], { temperature: 0.3, max_tokens: 600, model: settings.geminiModelSmart || 'gemini-2.5-pro' });
+                ], { temperature: 0.3, max_tokens: 600, model: settings.geminiModelSmart || 'gemini-2.5-flash' });
             } catch (e) {
                 console.warn('AnswerHunter: Gemini generateTutorExplanation error:', e?.message || e);
                 return null;
@@ -2966,7 +2982,7 @@ REGRAS:
                 const content = await this._callGemini([
                     { role: 'system', content: systemMsg },
                     { role: 'user', content: prompt }
-                ], { temperature: 0.5, max_tokens: 500, model: settings.geminiModelSmart || 'gemini-2.5-pro' });
+                ], { temperature: 0.5, max_tokens: 500, model: settings.geminiModelSmart || 'gemini-2.5-flash' });
                 return parseResponse(content);
             } catch (e) {
                 console.warn('AnswerHunter: Gemini generateSimilarQuestion error:', e?.message || e);
