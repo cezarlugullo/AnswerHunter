@@ -1,135 +1,93 @@
 # AnswerHunter
 
-AnswerHunter is an open-source Chrome extension that helps students extract questions from the current page, search web evidence, and suggest the best answer with AI.
+AnswerHunter is an open-source Chrome extension for studying. It reads the question on the current page, searches the web for evidence, suggests an answer with AI and says how reliable that answer is. Results go to a local binder you can review later with flashcards and spaced repetition.
 
 ---
 
 ## English
 
-### Who is this for?
-As an **academic extension** powered by **Artificial Intelligence for studies**, AnswerHunter is designed for students who need fast assistance. Whether you are looking for an **exam answer key**, finding **answers to questions**, studying for **university exams**, or solving **civil service exam questions**, the tool acts as your invisible assistant. It automates searches that would normally take hours across major educational document and Q&A platforms like **Passei Direto**, **Brainly**, **Studocu**, and **Qconcursos**.
-
 ### What it does
-- Extracts question text from the active tab (including iframe pages).
-- Searches multiple sources using Serper.
-- Scores and ranks evidence to reduce false positives from similar questions.
-- Uses Groq to infer answers when explicit evidence is weak.
-- Shows reliability state for every answer:
-  - `Confirmed by sources`
-  - `Conflict`
-  - `Inconclusive`
-- Saves results in a local Binder for study and review.
+- Extracts the question text from the active tab, including pages inside iframes.
+- Searches several sources through Serper and ranks the evidence to avoid mixing up similar questions.
+- Uses an LLM (Groq by default) to infer the answer when the evidence is weak.
+- Labels every answer: `Confirmed by sources`, `Conflict` or `Inconclusive`.
+- Saves results to a local binder, with a study hub, flashcards and spaced-repetition review (FSRS).
+- Interface in English and Portuguese (Brazil).
 
-### Core architecture
-- `src/controllers` - popup and binder orchestration
-- `src/services` - extraction, search, API calls
-- `src/models` - settings and storage persistence
-- `src/views` - popup rendering
-- `src/i18n` - UI translations (`en`, `pt-BR`)
+### Architecture
+- `src/controllers`: popup and binder orchestration
+- `src/services`: extraction, search, AI providers, study features
+- `src/models`: settings and binder persistence
+- `src/views`, `src/popup`, `src/dashboard`, `src/study`: user interface
+- `src/i18n`: translations (`en`, `pt-BR`)
 
-### Required API keys
+### API keys and accounts
 - Groq API key (required)
 - Serper API key (required)
 - Gemini API key (optional fallback)
 
-Setup is done directly in the extension popup. Click the gear icon to open setup.
-
-### Language support
-- English
-- Portuguese (Brazil)
-
-Use the language selector in the popup header.
+You enter your own keys in the extension popup (gear icon). Optionally, you can sign in with your own ChatGPT, GitHub Copilot or Google account instead of using an API key; each provider's terms of use apply to that account.
 
 ### Local development
 1. Clone this repository.
-2. Open `chrome://extensions`.
-3. Enable `Developer mode`.
-4. Click `Load unpacked` and select this project folder.
-5. Open the extension popup and run setup.
+2. Open `chrome://extensions` and enable `Developer mode`.
+3. Click `Load unpacked` and select this project folder.
+4. Open the extension popup and run the setup.
 
-### BrowserTools MCP (optional, for IDE agents)
-1. Install the BrowserTools Chrome extension from:
-  - `https://github.com/AgentDeskAI/browser-tools-mcp/releases`
-2. Keep the local middleware server running:
-  - `npm run mcp:browser-tools:server`
-3. MCP client config is included in `.mcp.json` using:
-  - `npx -y @agentdeskai/browser-tools-mcp@latest`
-4. Restart your MCP-compatible IDE/client and enable the `browser-tools` server.
-5. Open Chrome DevTools and the BrowserTools panel.
+More detail in [`COMO_INSTALAR.md`](COMO_INSTALAR.md) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
-Notes:
-- This integration needs both processes: `browser-tools-server` and `browser-tools-mcp`.
-- If it does not connect, fully close Chrome, restart the local server, and keep only one BrowserTools DevTools panel open.
+### Privacy and security
+- Settings and keys are stored by Chrome in `chrome.storage.sync`; the binder stays in `chrome.storage.local`.
+- There is no AnswerHunter server: requests go from your browser straight to the providers you configure.
+- Never commit API keys. Early versions of this repository had keys in the source; they have been revoked.
 
-### Security model
-- API keys are never hardcoded in source.
-- Keys are stored locally via `chrome.storage.sync`.
-- No backend is used; everything runs locally in the extension.
+### Native helper (optional)
+`src/native` holds prebuilt binaries of an optional helper that the extension talks to through Chrome Native Messaging. Its source code is not in this repository yet.
+
+### License
+[MIT](LICENSE) © 2026 Cezar Lugullo. Bundled fonts keep their own licenses.
 
 ---
 
 ## Português (Brasil)
 
-### Para quem é?
-Sendo uma **extensão acadêmica** impulsionada por **Inteligência Artificial para estudos**, o AnswerHunter foi desenhado para estudantes que precisam de ajuda ágil. Seja buscando o **gabarito de provas**, encontrando **respostas de questões** complexas, revisando para **provas universitárias** ou resolvendo **questões de concursos**, a ferramenta atua como um assistente invisível. Ela automatiza pesquisas que normalmente levariam horas em plataformas conceituadas de documentos e perguntas educacionais, como **Passei Direto**, **Brainly**, **Studocu** e **Qconcursos**.
-
 ### O que faz
-- Extrai o texto da questão da aba ativa (incluindo iframes).
-- Busca evidências em várias fontes usando Serper.
-- Pontua e ranqueia evidências para reduzir falso positivo de questão parecida.
-- Usa Groq para inferir resposta quando a evidência explícita é fraca.
-- Mostra estado de confiabilidade para cada resposta:
-  - `Confirmado por fontes`
-  - `Conflito`
-  - `Inconclusivo`
-- Salva resultados no fichário para estudo e revisão.
+- Extrai o texto da questão da aba ativa, inclusive de páginas dentro de iframes.
+- Busca em várias fontes pelo Serper e ranqueia as evidências para não confundir questões parecidas.
+- Usa um modelo de IA (Groq, por padrão) para inferir a resposta quando a evidência é fraca.
+- Marca cada resposta como `Confirmado por fontes`, `Conflito` ou `Inconclusivo`.
+- Salva os resultados num fichário local, com área de estudo, flashcards e revisão espaçada (FSRS).
+- Interface em inglês e português.
 
-### Arquitetura principal
-- `src/controllers` - orquestração do popup e fichário
-- `src/services` - extração, busca e chamadas de API
-- `src/models` - persistência de configurações e dados
-- `src/views` - renderização da interface
-- `src/i18n` - traduções (`en`, `pt-BR`)
+### Arquitetura
+- `src/controllers`: orquestração do popup e do fichário
+- `src/services`: extração, busca, provedores de IA e recursos de estudo
+- `src/models`: configurações e persistência do fichário
+- `src/views`, `src/popup`, `src/dashboard`, `src/study`: interface
+- `src/i18n`: traduções (`en`, `pt-BR`)
 
-### Chaves de API obrigatórias
-- Chave Groq (obrigatória)
-- Chave Serper (obrigatória)
-- Chave Gemini (opcional, fallback)
+### Chaves de API e contas
+- Chave da Groq (obrigatória)
+- Chave do Serper (obrigatória)
+- Chave do Gemini (opcional, reserva)
 
-A configuração é feita no popup da extensão. Clique na engrenagem para abrir.
-
-### Idiomas
-- Inglês
-- Português (Brasil)
-
-Use o seletor de idioma no cabeçalho do popup.
+Você coloca as suas próprias chaves no popup da extensão (ícone de engrenagem). Se preferir, pode entrar com a sua própria conta do ChatGPT, do GitHub Copilot ou do Google em vez de usar uma chave; valem os termos de uso de cada provedor para essa conta.
 
 ### Desenvolvimento local
 1. Clone este repositório.
-2. Abra `chrome://extensions`.
-3. Ative `Modo do desenvolvedor`.
-4. Clique em `Carregar sem compactação` e selecione esta pasta.
-5. Abra o popup da extensão e execute a configuração.
+2. Abra `chrome://extensions` e ative o `Modo do desenvolvedor`.
+3. Clique em `Carregar sem compactação` e selecione a pasta do projeto.
+4. Abra o popup da extensão e faça a configuração.
 
-### BrowserTools MCP (opcional, para agentes no IDE)
-1. Instale a extensão do BrowserTools no Chrome em:
-  - `https://github.com/AgentDeskAI/browser-tools-mcp/releases`
-2. Mantenha o servidor local de middleware em execução:
-  - `npm run mcp:browser-tools:server`
-3. A configuração do cliente MCP já está no `.mcp.json` com:
-  - `npx -y @agentdeskai/browser-tools-mcp@latest`
-4. Reinicie seu IDE/cliente compatível com MCP e habilite o servidor `browser-tools`.
-5. Abra o DevTools do Chrome e o painel BrowserTools.
+Mais detalhes em [`COMO_INSTALAR.md`](COMO_INSTALAR.md) e [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
-Notas:
-- Essa integração precisa dos dois processos: `browser-tools-server` e `browser-tools-mcp`.
-- Se não conectar, feche o Chrome por completo, reinicie o servidor local e deixe apenas um painel BrowserTools aberto.
+### Privacidade e segurança
+- As configurações e as chaves ficam no `chrome.storage.sync` do Chrome; o fichário fica no `chrome.storage.local`.
+- Não existe servidor do AnswerHunter: as chamadas saem do seu navegador direto para os provedores que você configurar.
+- Nunca faça commit de chaves de API. Versões antigas deste repositório tinham chaves no código; elas foram revogadas.
 
-### Modelo de segurança
-- Nenhuma API key fica hardcoded no código.
-- As chaves ficam no `chrome.storage.sync` local do usuário.
-- Não existe backend; tudo roda localmente na extensão.
+### Auxiliar nativo (opcional)
+A pasta `src/native` traz binários prontos de um auxiliar opcional, com o qual a extensão conversa pelo Native Messaging do Chrome. O código-fonte dele ainda não está neste repositório.
 
-## Additional docs
-- Full install and API setup guide: `COMO_INSTALAR.md`
-- Technical documentation: `DOCUMENTATION.md`
+### Licença
+[MIT](LICENSE) © 2026 Cezar Lugullo. As fontes incluídas mantêm as próprias licenças.
